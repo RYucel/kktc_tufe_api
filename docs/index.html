@@ -836,7 +836,7 @@
             <span class="endpoint-desc-badge">520 Kalemin Tam Listesi & Arama</span>
           </div>
           <div class="endpoint-body">
-            <p>Sepetteki tüm ürünleri listeler. Arama (<code>?search=ekmek</code>) ve sayfalama destekler. İlk fiyat (2015), son fiyat ve kümülatif artış oranını özetler.</p>
+            <p>Sepetteki tüm ürünleri listeler. Arama (<code>?search=ekmek</code>) ve sayfalama destekler. İlk fiyat (2015), son fiyat ve kümülatif artış oranını özetler. Bu ay fiyatı olmayan ürünlerde <code>latestPrice</code> <code>null</code> olur, son bilinen fiyat <code>lastKnownPrice</code> alanındadır.</p>
             <table class="param-table">
               <thead>
                 <tr>
@@ -1234,6 +1234,7 @@
         </div>
         <p class="section-desc">
           Geçmişteki belirli bir tarihteki paranın (örneğin Ocak 2023'teki 10.000 TL), hedeflenen tarihteki veya günümüzdeki reel alım gücü karşılığını otomatik hesaplar.
+          Başlangıç ayının kendi enflasyonu sayılmaz: sonuç iki ayın fiyat düzeyleri arasındaki orandır, aynı ay seçilirse tutar değişmez. 2005 öncesi tutarlar eski TL (TRL) kabul edilir ve sonuç bitiş döneminin para biriminde verilir (1 TL = 1.000.000 eski TL).
         </p>
 
         <div class="endpoint-card">

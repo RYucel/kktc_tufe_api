@@ -33,9 +33,9 @@
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
     "hono": "^4.13.5",
-    "node-cron": "^3.0.3",
+    "node-cron": "^4.6.0",
     "swagger-ui-express": "^5.0.1",
-    "xlsx": "^0.18.5"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "wrangler": "^4.129.0"

@@ -68,8 +68,10 @@ export function parseItemPricesFromText(rawContent) {
 
     const prices = [];
     for (let r = 0; r < rows.length; r++) {
-      const val = parseFloat(rows[r][col]) || 0;
-      prices.push(Math.round(val * 10000) / 10000);
+      // Kaynakta 0 veya boş hücre "bu ay fiyat derlenmedi" demektir (ör. mevsim
+      // dışı ürün); 0 TL fiyat gibi yayınlanmaması için null saklanır.
+      const val = parseFloat(rows[r][col]);
+      prices.push(val > 0 ? Math.round(val * 10000) / 10000 : null);
     }
 
     items.push({

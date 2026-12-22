@@ -240,6 +240,8 @@ Güncel `GRETL_TUFE.csv` dosyasını `kktc_tufe` deposunun `main` dalına yükle
 
 **Doğrulama kalkanı:** Her iki veri hattı da diske yazılmadan önce kontrol edilir. Kayıt/kalem sayısı düşerse, zaman serisi kısalırsa veya gelen veri mevcut olandan eskiyse **güncelleme reddedilir ve yayındaki veri korunur** ([`tufeSource.js`](src/engine/tufeSource.js), [`syncItemsService.js`](src/engine/syncItemsService.js)). Hatalı bir yükleme canlı API'yi bozamaz.
 
+**Güncelleme hatası sessiz kalmaz:** Bir kaynak üç denemede de alınamazsa mevcut veri yayında kalır, ancak GitHub Actions çalışması başarısız olarak işaretlenir.
+
 **Yedek yol:** Veri deposuna ulaşılamazsa API resmî siteyi doğrudan tarayan yedek yola düşer ([`scraper.js`](src/engine/scraper.js)). Aynı resmî kaynaktan beslendiği için sapma üretmez, yalnızca kesinti anında verinin bayatlamasını önler. Hangi yolun kullanıldığı `/api/v1/meta` yanıtındaki `dataSource` alanında görünür.
 
 ### Anında tetikleme (kurulu)
@@ -286,6 +288,10 @@ curl -s "http://localhost:3000/api/v1/periods?year=2024"
 # 2023 başındaki 10.000 TL'nin 2024 sonundaki enflasyon karşılığını hesapla
 curl -s "http://localhost:3000/api/v1/calculate?start_year=2023&start_month=1&end_year=2024&end_month=12&amount=10000"
 ```
+
+> **Hesaplama yöntemi:** Başlangıç ayının kendi enflasyonu sayılmaz: sonuç iki ayın fiyat düzeyleri arasındaki orandır, aynı ay seçilirse tutar değişmez. 2005 öncesi tutarlar eski TL (TRL) kabul edilir ve sonuç bitiş döneminin para biriminde verilir (1 TL = 1.000.000 eski TL).
+
+> **Fiyatı olmayan aylar:** Sepet uçlarında fiyatı derlenmeyen aylar (ör. mevsim dışı ürünler) `null` döner. `/api/v1/items` listesinde son bilinen fiyat `lastKnownPrice` ve `lastKnownPeriod` alanlarındadır.
 
 ### JavaScript / Node.js
 

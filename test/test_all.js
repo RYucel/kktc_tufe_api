@@ -9,6 +9,7 @@ const testSuites = [
   "test_source.js",
   "test_api.js",
   "test_items.js",
+  "test_fixes.js",
   "test_wage.js",
   "test_freshness.js",
   "test_scheduler.js",

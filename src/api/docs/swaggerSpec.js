@@ -277,7 +277,7 @@ Bu API, resmi **KKTC Başbakanlık İstatistik Kurumu** tarafından yayınlanan 
     "/api/v1/calculate": {
       get: {
         summary: "Bileşik Enflasyon ve Alım Gücü Değerleme Aracı",
-        description: "İki tarih arasındaki toplam bileşik enflasyonu hesaplar ve girilen paranın (örn. 10.000 TL) bugünkü/hedef tarihteki enflasyona göre karşılığını bulur.",
+        description: "İki tarih arasındaki toplam bileşik enflasyonu hesaplar ve girilen paranın (örn. 10.000 TL) bugünkü/hedef tarihteki enflasyona göre karşılığını bulur. Başlangıç ayının kendi enflasyonu sayılmaz: sonuç iki ayın fiyat düzeyleri arasındaki orandır, aynı ay seçilirse tutar değişmez. 2005 öncesi tutarlar eski TL (TRL) kabul edilir ve sonuç bitiş döneminin para biriminde verilir (1 TL = 1.000.000 eski TL).",
         tags: ["Hesaplama ve Analiz"],
         parameters: [
           {
@@ -307,7 +307,7 @@ Bu API, resmi **KKTC Başbakanlık İstatistik Kurumu** tarafından yayınlanan 
           {
             name: "amount",
             in: "query",
-            description: "Değerlenecek para tutarı (TL)",
+            description: "Değerlenecek para tutarı, başlangıç döneminin para biriminde (2005 öncesi eski TL)",
             schema: { type: "number", default: 100, example: 10000 },
           },
         ],
@@ -320,7 +320,7 @@ Bu API, resmi **KKTC Başbakanlık İstatistik Kurumu** tarafından yayınlanan 
     "/api/v1/items": {
       get: {
         summary: "Sepet Madde Fiyat Listesi (520 Kalem)",
-        description: "KKTC tüketim sepetindeki 520 mal ve hizmet kalemini listeler. Arama (`search`), sayfalama (`limit`, `offset`) destekler. İlk (2015-01) ve son fiyat ile toplam artış oranını özetler.",
+        description: "KKTC tüketim sepetindeki 520 mal ve hizmet kalemini listeler. Arama (`search`), sayfalama (`limit`, `offset`) destekler. İlk ve son fiyat ile toplam artış oranını özetler. En güncel ayda fiyatı olmayan ürünlerde `latestPrice` `null` olur; son bilinen fiyat `lastKnownPrice` ve `lastKnownPeriod` alanlarındadır.",
         tags: ["Sepet Madde Fiyatları"],
         parameters: [
           {
@@ -384,7 +384,7 @@ Bu API, resmi **KKTC Başbakanlık İstatistik Kurumu** tarafından yayınlanan 
     "/api/v1/items/{item}": {
       get: {
         summary: "Tekil Kalem Aylık Fiyat Geçmişi (2015-Günümüz)",
-        description: "Belirtilen ürünün (örn: ekmek, benzin, pirinc, dana-eti-taze) 2015 Ocak ayından itibaren tüm aylık fiyatlarını, aylık değişim yüzdelerini, min/max ve toplam artış istatistiklerini getirir.",
+        description: "Belirtilen ürünün (örn: ekmek, benzin, pirinc, dana-eti-taze) 2015 Ocak ayından itibaren tüm aylık fiyatlarını, aylık değişim yüzdelerini, min/max ve toplam artış istatistiklerini getirir. Fiyatı derlenmeyen aylar (ör. mevsim dışı ürünler) `null` döner.",
         tags: ["Sepet Madde Fiyatları"],
         parameters: [
           {
@@ -422,7 +422,7 @@ Bu API, resmi **KKTC Başbakanlık İstatistik Kurumu** tarafından yayınlanan 
     "/api/v1/prices": {
       get: {
         summary: "Aylık Sepet Fiyat Dökümü",
-        description: "Belirtilen ay ve yıla ait tüm sepet kalemlerinin o aydaki fiyatlarını ve bir önceki aya göre değişim oranlarını döndürür.",
+        description: "Belirtilen ay ve yıla ait tüm sepet kalemlerinin o aydaki fiyatlarını ve bir önceki aya göre değişim oranlarını döndürür. Fiyatı derlenmeyen aylar (ör. mevsim dışı ürünler) `null` döner.",
         tags: ["Sepet Madde Fiyatları"],
         parameters: [
           {
