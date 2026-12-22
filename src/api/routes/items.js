@@ -117,7 +117,7 @@ router.get("/prices", (req, res) => {
   if (!result) {
     return res.status(404).json({
       success: false,
-      error: `'${targetPeriod}' dönemine ait sepet fiyat verisi bulunamadı. Veri aralığı: 2015-01 ile 2026-07 arasıdır.`,
+      error: `'${targetPeriod}' dönemine ait sepet fiyat verisi bulunamadı. Veri aralığı: ${itemsStore.getMeta().startPeriod} ile ${itemsStore.getMeta().endPeriod} arasıdır.`,
     });
   }
 

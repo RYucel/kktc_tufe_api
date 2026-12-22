@@ -1,3 +1,5 @@
+import { REDENOMINATION } from "../constants.js";
+
 /**
  * KKTC TÜFE Finansal ve Kümülatif Hesaplama Motoru
  */
@@ -81,8 +83,30 @@ export function calculateYearPeriods(records, year) {
   };
 }
 
+/** Dönemin para birimi: 2005-01 öncesi eski TL (TRL), sonrası TL (TRY). */
+function currencyOf(period) {
+  return period >= REDENOMINATION.from ? "TRY" : "TRL";
+}
+
+function toPeriod(year, month) {
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
+
+/** Uzun aralıklarda oran 4 ondalığa sığmaz ve 0 görünür; o durumda 4 anlamlı basamak verilir. */
+function roundRatio(ratio) {
+  return ratio >= 0.1 ? Math.round(ratio * 10000) / 10000 : Number(ratio.toPrecision(4));
+}
+
 /**
- * İki tarih arasındaki kümülatif enflasyonu ve girilen tutarın bugünkü/hedef tarihteki karşılığını hesaplar.
+ * İki tarih arasındaki kümülatif enflasyonu ve girilen tutarın hedef tarihteki karşılığını hesaplar.
+ *
+ * Başlangıç ayının kendi enflasyonu sayılmaz: sonuç, iki ayın fiyat düzeyleri
+ * arasındaki orandır. Aynı ay seçilirse tutar değişmez. Reel asgari ücret
+ * (wageStore.getReal) de aynı yöntemi kullanır.
+ *
+ * Tutar başlangıç döneminin para biriminde okunur, sonuç bitiş döneminin para
+ * birimindedir; 2005'teki altı sıfır atılması burada uygulanır.
+ *
  * @param {Array} allRecords Tüm TÜFE kayıtları (kronolojik sıralı)
  * @param {number} startYear Başlangıç yılı
  * @param {number} startMonth Başlangıç ayı
@@ -91,6 +115,16 @@ export function calculateYearPeriods(records, year) {
  * @param {number} [amount=100] Değerlenecek para tutarı
  */
 export function calculateInflationBetween(allRecords, startYear, startMonth, endYear, endMonth, amount = 100) {
+  if (![startYear, startMonth, endYear, endMonth].every(Number.isInteger) || !Number.isFinite(amount)) {
+    throw new Error("Sayısal değerler geçersiz.");
+  }
+  if (startMonth < 1 || startMonth > 12 || endMonth < 1 || endMonth > 12) {
+    throw new Error("Aylar 1 ile 12 arasında olmalıdır.");
+  }
+  if (allRecords.length === 0) {
+    throw new Error("Yüklü TÜFE verisi bulunamadı.");
+  }
+
   const startKey = startYear * 100 + startMonth;
   const endKey = endYear * 100 + endMonth;
 
@@ -98,36 +132,49 @@ export function calculateInflationBetween(allRecords, startYear, startMonth, end
     throw new Error("Başlangıç tarihi bitiş tarihinden sonra olamaz.");
   }
 
-  // Başlangıç ayından sonraki ayların enflasyonu birikir (veya başlangıç ayının kendi enflasyonu dahil seçeneği)
-  // Finansal standart: startMonth'tan endMonth'a kadar olan değişimler
-  const targetRecords = allRecords.filter((r) => {
-    const k = r.year * 100 + r.month;
-    return k >= startKey && k <= endKey;
-  });
-
-  if (targetRecords.length === 0) {
-    throw new Error("Seçilen tarih aralığında veri bulunamadı.");
+  const keyOf = (r) => r.year * 100 + r.month;
+  const first = allRecords[0];
+  const last = allRecords[allRecords.length - 1];
+  if (startKey < keyOf(first) || endKey > keyOf(last)) {
+    throw new Error(
+      `Seçilen tarihler TÜFE serisinin dışında. Kapsam: ` +
+        `${toPeriod(first.year, first.month)} - ${toPeriod(last.year, last.month)}.`
+    );
   }
 
-  const monthlyRates = targetRecords.map((r) => r.aylikYuzde);
+  const monthlyRates = allRecords
+    .filter((r) => keyOf(r) > startKey && keyOf(r) <= endKey)
+    .map((r) => r.aylikYuzde);
+
+  const startDate = toPeriod(startYear, startMonth);
+  const endDate = toPeriod(endYear, endMonth);
+  const initialCurrency = currencyOf(startDate);
+  const revaluedCurrency = currencyOf(endDate);
+  const redenomination = initialCurrency === revaluedCurrency ? 1 : REDENOMINATION.factor;
+
   const cumulativePercentage = compoundRates(monthlyRates);
   const multiplier = 1 + cumulativePercentage / 100;
-  const revaluedAmount = Math.round(amount * multiplier * 100) / 100;
-  const purchasingPowerRatio = Math.round((1 / multiplier) * 10000) / 10000;
+  const revaluedAmount = Math.round((amount * multiplier * 100) / redenomination) / 100;
+
+  const label = (currency) => (currency === "TRL" ? "eski TL" : "TL");
 
   return {
     query: {
-      startDate: `${startYear}-${String(startMonth).padStart(2, "0")}`,
-      endDate: `${endYear}-${String(endMonth).padStart(2, "0")}`,
+      startDate,
+      endDate,
       initialAmount: amount,
+      initialCurrency,
     },
     result: {
-      monthCount: targetRecords.length,
+      monthCount: monthlyRates.length,
       cumulativeInflationPct: cumulativePercentage,
       multiplier: Math.round(multiplier * 10000) / 10000,
       revaluedAmount,
-      purchasingPowerRatio,
-      note: `${startYear}-${startMonth} dönemindeki ${amount.toLocaleString("tr-TR")} TL, ${endYear}-${endMonth} döneminde ${revaluedAmount.toLocaleString("tr-TR")} TL tutarına eşdeğerdir.`,
+      revaluedCurrency,
+      purchasingPowerRatio: roundRatio(1 / multiplier),
+      note:
+        `${startDate} dönemindeki ${amount.toLocaleString("tr-TR")} ${label(initialCurrency)}, ` +
+        `${endDate} döneminde ${revaluedAmount.toLocaleString("tr-TR")} ${label(revaluedCurrency)} tutarına eşdeğerdir.`,
     },
   };
 }

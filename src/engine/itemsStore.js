@@ -2,6 +2,11 @@ import itemsData from "../../data/items_data.json" with { type: "json" };
 import itemsMeta from "../../data/items_meta.json" with { type: "json" };
 import { slugify } from "./slugify.js";
 
+/** Yüzde değişim; iki fiyattan biri yoksa null. */
+function changePercent(from, to) {
+  return from > 0 && to > 0 ? Math.round(((to - from) / from) * 10000) / 100 : null;
+}
+
 export class ItemsStore {
   constructor() {
     this.periods = [];
@@ -71,23 +76,22 @@ export class ItemsStore {
     const paged = result.slice(off, off + lim);
 
     const data = paged.map((it) => {
-      // Geçerli ilk ve son fiyatı bul (0 olmayan)
-      const validPrices = it.prices.filter((p) => p > 0);
-      const firstValidPrice = validPrices.length > 0 ? validPrices[0] : 0;
-      const latestPrice = it.prices[it.prices.length - 1] || 0;
-      const changePct =
-        firstValidPrice > 0
-          ? Math.round(((latestPrice - firstValidPrice) / firstValidPrice) * 10000) / 100
-          : null;
+      // Fiyatı olmayan aylar null'dır; ilk ve son fiyatlı ayı bul
+      const firstIdx = it.prices.findIndex((p) => p > 0);
+      const lastIdx = it.prices.findLastIndex((p) => p > 0);
+      const firstPrice = it.prices[firstIdx] ?? null;
+      const lastKnownPrice = it.prices[lastIdx] ?? null;
 
       return {
         id: it.id,
         name: it.name,
-        latestPrice,
+        latestPrice: it.prices[it.prices.length - 1] ?? null,
         latestPeriod: this.periods[this.periods.length - 1],
-        firstPrice: firstValidPrice,
-        firstPeriod: this.periods[0],
-        totalChangePercentage: changePct,
+        lastKnownPrice,
+        lastKnownPeriod: this.periods[lastIdx] ?? null,
+        firstPrice,
+        firstPeriod: this.periods[firstIdx] ?? null,
+        totalChangePercentage: changePercent(firstPrice, lastKnownPrice),
       };
     });
 
@@ -130,41 +134,31 @@ export class ItemsStore {
 
     // Aylık değişim yüzdelerini hesapla
     for (let i = 0; i < history.length; i++) {
-      if (i === 0) {
-        history[i].monthlyChangePercentage = null;
-      } else {
-        const prev = history[i - 1].price;
-        const curr = history[i].price;
-        if (prev > 0) {
-          history[i].monthlyChangePercentage =
-            Math.round(((curr - prev) / prev) * 10000) / 100;
-        } else {
-          history[i].monthlyChangePercentage = null;
-        }
-      }
+      history[i].monthlyChangePercentage =
+        i === 0 ? null : changePercent(history[i - 1].price, history[i].price);
     }
+
+    // İstatistikler sıralamadan önce hesaplanır; aksi halde sort=desc ilk ve
+    // son fiyatı yer değiştirir.
+    const validPrices = history.map((h) => h.price).filter((p) => p > 0);
+    const firstPrice = validPrices[0] ?? null;
+    const latestPrice = validPrices[validPrices.length - 1] ?? null;
+    const minPrice = validPrices.length > 0 ? Math.min(...validPrices) : null;
+    const maxPrice = validPrices.length > 0 ? Math.max(...validPrices) : null;
+    const totalChangePercentage = changePercent(firstPrice, latestPrice);
+    const startOfHistory = history[0]?.period || null;
+    const endOfHistory = history[history.length - 1]?.period || null;
 
     if (sort === "desc") {
       history.reverse();
     }
 
-    // İstatistikler
-    const validPrices = history.map((h) => h.price).filter((p) => p > 0);
-    const firstPrice = validPrices.length > 0 ? validPrices[0] : 0;
-    const latestPrice = validPrices.length > 0 ? validPrices[validPrices.length - 1] : 0;
-    const minPrice = validPrices.length > 0 ? Math.min(...validPrices) : 0;
-    const maxPrice = validPrices.length > 0 ? Math.max(...validPrices) : 0;
-    const totalChangePercentage =
-      firstPrice > 0
-        ? Math.round(((latestPrice - firstPrice) / firstPrice) * 10000) / 100
-        : null;
-
     return {
       id: item.id,
       name: item.name,
       totalMonths: history.length,
-      startPeriod: history[0]?.period || null,
-      endPeriod: history[history.length - 1]?.period || null,
+      startPeriod: startOfHistory,
+      endPeriod: endOfHistory,
       statistics: {
         firstPrice,
         latestPrice,
@@ -202,17 +196,13 @@ export class ItemsStore {
     const data = paged.map((it) => {
       const price = it.prices[periodIdx];
       const prevPrice = prevIdx !== -1 ? it.prices[prevIdx] : null;
-      const monthlyChange =
-        prevPrice && prevPrice > 0
-          ? Math.round(((price - prevPrice) / prevPrice) * 10000) / 100
-          : null;
 
       return {
         id: it.id,
         name: it.name,
         price,
         previousMonthPrice: prevPrice,
-        monthlyChangePercentage: monthlyChange,
+        monthlyChangePercentage: changePercent(prevPrice, price),
       };
     });
 

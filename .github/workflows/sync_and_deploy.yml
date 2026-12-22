@@ -58,6 +58,7 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Verileri Resmi Kaynaktan Senkronize Et
+        id: sync
         run: npm run sync
 
       - name: Statik Kılavuzu (docs/index.html) Yeniden Üret
@@ -98,11 +99,17 @@ jobs:
           exit 1
 
       - name: Cloudflare Workers'a Yayınla (Deploy)
-        # Zamanlanmış çalışmalarda yalnızca veri değiştiyse; elle/push/dispatch
-        # tetiklemelerinde her zaman yayınlanır.
-        if: >-
-          env.CLOUDFLARE_API_TOKEN != '' &&
-          (steps.git-check.outputs.changed == 'true' || github.event_name != 'schedule')
+        # Veri değişmese de her çalışmada yayınlanır: "lastChecked" Worker'a
+        # gömülüdür, yayın atlanırsa canlı API günlük kontrolü göstermez.
+        # Commit yine yalnızca gerçek veri değişikliğinde atılır.
+        if: env.CLOUDFLARE_API_TOKEN != ''
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Güncellenemeyen Veri Varsa İşi Başarısız Say
+        # Mevcut veri yayında kalır; bu adım yalnızca hatayı görünür kılar.
+        if: steps.sync.outputs.failed == 'true'
+        run: |
+          echo "::error::Veri kaynağı güncellenemedi. Ayrıntı: senkronizasyon adımı."
+          exit 1

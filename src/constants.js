@@ -9,6 +9,9 @@
 
 export const API_VERSION = "1.1.0";
 
+// 1 Ocak 2005: 1 YTL = 1.000.000 eski TL (data/wage.json ile aynı; test sabitler)
+export const REDENOMINATION = { from: "2005-01", factor: 1000000 };
+
 export const OFFICIAL_SOURCE = "KKTC Başbakanlık İstatistik Kurumu";
 
 export const SOURCE_RSS_URL =

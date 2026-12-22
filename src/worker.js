@@ -5,7 +5,8 @@ import tufeData from "../data/tufe.json" with { type: "json" };
 import metaData from "../data/meta.json" with { type: "json" };
 import itemsData from "../data/items_data.json" with { type: "json" };
 import itemsMeta from "../data/items_meta.json" with { type: "json" };
-import { calculateYearPeriods, calculateInflationBetween } from "./engine/calculator.js";
+import { calculateYearPeriods } from "./engine/calculator.js";
+import { calculatePayload } from "./engine/calculatePayload.js";
 import { itemsStore } from "./engine/itemsStore.js";
 import { wageStore } from "./engine/wageStore.js";
 import { computeFreshness } from "./engine/freshness.js";
@@ -270,30 +271,7 @@ app.get("/api/v1/periods", (c) => {
 });
 
 // 8. Calculate
-app.get("/api/v1/calculate", (c) => {
-  const query = c.req.query();
-  const sy = Number(query.start_year);
-  const sm = Number(query.start_month);
-  const amt = query.amount ? Number(query.amount) : 100;
-
-  if (!sy || !sm) {
-    return c.json({
-      success: false,
-      error: "start_year ve start_month parametreleri zorunludur.",
-    }, 400);
-  }
-
-  const latest = tufeData[tufeData.length - 1];
-  const ey = query.end_year ? Number(query.end_year) : (latest ? latest.year : sy);
-  const em = query.end_month ? Number(query.end_month) : (latest ? latest.month : sm);
-
-  try {
-    const calculation = calculateInflationBetween(tufeData, sy, sm, ey, em, amt);
-    return c.json({ success: true, ...calculation });
-  } catch (err) {
-    return c.json({ success: false, error: err.message }, 400);
-  }
-});
+app.get("/api/v1/calculate", (c) => jsonRoute(c, () => calculatePayload(tufeData, c.req.query())));
 
 // 9. Items List (Sepet Kalemleri Listesi)
 app.get("/api/v1/items", (c) => {
@@ -395,7 +373,7 @@ app.get("/api/v1/prices", (c) => {
   if (!result) {
     return c.json({
       success: false,
-      error: `'${targetPeriod}' dönemine ait sepet fiyat verisi bulunamadı. Veri aralığı: 2015-01 ile 2026-07 arasıdır.`,
+      error: `'${targetPeriod}' dönemine ait sepet fiyat verisi bulunamadı. Veri aralığı: ${itemsStore.getMeta().startPeriod} ile ${itemsStore.getMeta().endPeriod} arasıdır.`,
     }, 404);
   }
 
@@ -529,9 +507,9 @@ app.get("/docs", (c) => {
 });
 
 // 10b. Asgari Ücret
-// Gövdeler Express ile ortak modülden üretilir; iki çalışma ortamı tanım
+// Gövdeler Express ile ortak modüllerden üretilir; iki çalışma ortamı tanım
 // gereği aynı çıktıyı verir.
-function wageRoute(c, build) {
+function jsonRoute(c, build) {
   try {
     return c.json(build());
   } catch (err) {
@@ -539,9 +517,9 @@ function wageRoute(c, build) {
   }
 }
 
-app.get("/api/v1/wage/latest", (c) => wageRoute(c, () => latestPayload(wageStore)));
-app.get("/api/v1/wage/real", (c) => wageRoute(c, () => realPayload(wageStore, c.req.query())));
-app.get("/api/v1/wage", (c) => wageRoute(c, () => seriesPayload(wageStore, c.req.query())));
+app.get("/api/v1/wage/latest", (c) => jsonRoute(c, () => latestPayload(wageStore)));
+app.get("/api/v1/wage/real", (c) => jsonRoute(c, () => realPayload(wageStore, c.req.query())));
+app.get("/api/v1/wage", (c) => jsonRoute(c, () => seriesPayload(wageStore, c.req.query())));
 
 // 11. Kullanım Kılavuzu & Geliştirici Portalı
 // Kapsam rakamları paketlenmiş veriden okunur; her deploy'da kendiliğinden tazelenir.
